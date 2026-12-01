@@ -9,6 +9,7 @@ import (
 	"errors"
 	"hash/fnv"
 	"io/fs"
+	"log"
 	"net/http"
 	"os"
 	"strconv"
@@ -40,6 +41,10 @@ type Server struct {
 	// 避免调度器在同一领取窗口内反复重试被拒的奖品选择(issue #102)。
 	weeklyBlockMu sync.Mutex
 	weeklyBlocks  map[string]string
+	// 自动领取的时间窗口:weeklyClaimDay 为 ISO 星期(0=每天,7=周日),
+	// weeklyClaimAfter 为当天开始领取的分钟数。
+	weeklyClaimDay   int
+	weeklyClaimAfter int
 	// Web 登录失败退避状态(连续失败计数与锁定期),见 auth.go 的 loginMarkResult。
 	loginMu        sync.Mutex
 	loginFailures  int
@@ -59,6 +64,15 @@ func New(db *sql.DB) *Server {
 		panic(err)
 	}
 	s := &Server{ctx: ctx, cancel: cancel, sessionKey: []byte(key), farms: map[string]*farmSessionHandle{}, weeklyBlocks: map[string]string{}, db: db, client: client, logins: newLoginManager(db, client), username: os.Getenv("WEREAD_USERNAME"), password: os.Getenv("WEREAD_PASSWORD")}
+	day, okDay := parseWeeklyClaimDay(os.Getenv("WEREAD_WEEKLY_CLAIM_DAY"))
+	after, okAfter := parseWeeklyClaimAfter(os.Getenv("WEREAD_WEEKLY_CLAIM_AFTER"))
+	if !okDay || !okAfter {
+		log.Printf("周奖励自动领取时间配置无效(WEREAD_WEEKLY_CLAIM_DAY=%q WEREAD_WEEKLY_CLAIM_AFTER=%q), 已回退为默认 %s %s",
+			os.Getenv("WEREAD_WEEKLY_CLAIM_DAY"), os.Getenv("WEREAD_WEEKLY_CLAIM_AFTER"),
+			weeklyClaimDayDefault, weeklyClaimAfterDefault)
+	}
+	s.weeklyClaimDay = day
+	s.weeklyClaimAfter = after
 	client.OnRefresh = s.persistRefreshed
 	return s
 }

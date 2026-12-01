@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/27Aaron/weread-kit/internal/store"
 	"github.com/27Aaron/weread-kit/internal/weread"
@@ -128,5 +129,74 @@ func TestAutoClaimSuppressesRejectedChoice(t *testing.T) {
 	}
 	if !strings.Contains(logs[0].Message, "被官方拒绝") {
 		t.Fatalf("日志内容不符: %q", logs[0].Message)
+	}
+}
+
+func TestParseWeeklyClaimDay(t *testing.T) {
+	cases := []struct {
+		in   string
+		want int
+		ok   bool
+	}{
+		{"", 7, true}, {"sun", 7, true}, {"Sunday", 7, true}, {"7", 7, true},
+		{"any", 0, true}, {"0", 0, true}, {"daily", 0, true},
+		{"mon", 1, true}, {"1", 1, true}, {"tue", 2, true}, {"wed", 3, true},
+		{"thu", 4, true}, {"fri", 5, true}, {"sat", 6, true}, {"6", 6, true},
+		{"sundayy", 7, false}, {"8", 7, false},
+	}
+	for _, c := range cases {
+		got, ok := parseWeeklyClaimDay(c.in)
+		if got != c.want || ok != c.ok {
+			t.Errorf("parseWeeklyClaimDay(%q) = (%d,%v), want (%d,%v)", c.in, got, ok, c.want, c.ok)
+		}
+	}
+}
+
+func TestParseWeeklyClaimAfter(t *testing.T) {
+	cases := []struct {
+		in   string
+		want int
+		ok   bool
+	}{
+		{"", 20*60 + 40, true},
+		{"20:40", 20*60 + 40, true},
+		{"0:00", 0, true},
+		{"23:59", 23*60 + 59, true},
+		{"24:00", 0, false},
+		{"20:60", 0, false},
+		{"2040", 0, false},
+		{"ab:cd", 0, false},
+	}
+	for _, c := range cases {
+		got, ok := parseWeeklyClaimAfter(c.in)
+		if got != c.want || ok != c.ok {
+			t.Errorf("parseWeeklyClaimAfter(%q) = (%d,%v), want (%d,%v)", c.in, got, ok, c.want, c.ok)
+		}
+	}
+}
+
+func TestWeeklyClaimAllowed(t *testing.T) {
+	// 2026-11-01 是周日。
+	sun := func(h, m int) time.Time { return time.Date(2026, 11, 1, h, m, 0, 0, time.Local) }
+	mon := func(h, m int) time.Time { return time.Date(2026, 11, 2, h, m, 0, 0, time.Local) }
+	wed := func(h, m int) time.Time { return time.Date(2026, 11, 4, h, m, 0, 0, time.Local) }
+
+	sunday := &Server{weeklyClaimDay: 7, weeklyClaimAfter: 20*60 + 40}
+	if sunday.weeklyClaimAllowed(sun(20, 39)) {
+		t.Error("周日 20:39 不应在窗口内")
+	}
+	if !sunday.weeklyClaimAllowed(sun(20, 40)) {
+		t.Error("周日 20:40 应在窗口内")
+	}
+	if sunday.weeklyClaimAllowed(mon(20, 40)) {
+		t.Error("周一不应在窗口内")
+	}
+	if sunday.weeklyClaimAllowed(wed(23, 0)) {
+		t.Error("周三不应在窗口内")
+	}
+
+	anyday := &Server{weeklyClaimDay: 0, weeklyClaimAfter: 20*60 + 40}
+	if !anyday.weeklyClaimAllowed(wed(3, 0)) {
+		t.Error("day=any 时任何时刻都应可领")
 	}
 }

@@ -20,6 +20,72 @@ import (
 // 值为 {"档位ID": 奖品类型} 的 JSON。
 const weeklyClaimPrefKey = "weekly_claim_pref:"
 
+// 自动领取默认只在周日 20:40 之后跑:一周的奖励等当天阅读任务做完再一次性领,
+// 不在周中每解锁一档就立刻发请求。
+const (
+	weeklyClaimDayDefault   = "sun"
+	weeklyClaimAfterDefault = "20:40"
+	weeklyClaimDayAny       = 0 // 0 表示不限制星期
+)
+
+// parseWeeklyClaimDay 解析 WEREAD_WEEKLY_CLAIM_DAY:any/daily/0 表示每天,
+// 1-7 或 mon..sun 表示 ISO 星期(1=周一, 7=周日);空值用默认(周日)。
+func parseWeeklyClaimDay(v string) (int, bool) {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "", "sun", "sunday", "7":
+		return 7, true
+	case "any", "daily", "0":
+		return weeklyClaimDayAny, true
+	case "mon", "monday", "1":
+		return 1, true
+	case "tue", "tuesday", "2":
+		return 2, true
+	case "wed", "wednesday", "3":
+		return 3, true
+	case "thu", "thursday", "4":
+		return 4, true
+	case "fri", "friday", "5":
+		return 5, true
+	case "sat", "saturday", "6":
+		return 6, true
+	}
+	return 7, false
+}
+
+// parseWeeklyClaimAfter 解析 WEREAD_WEEKLY_CLAIM_AFTER(HH:MM),
+// 返回当天开始领取的分钟数;空值用默认 20:40。
+func parseWeeklyClaimAfter(v string) (int, bool) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		v = weeklyClaimAfterDefault
+	}
+	hh, mm, ok := strings.Cut(v, ":")
+	if !ok {
+		return 0, false
+	}
+	h, errH := strconv.Atoi(hh)
+	m, errM := strconv.Atoi(mm)
+	if errH != nil || errM != nil || h < 0 || h > 23 || m < 0 || m > 59 {
+		return 0, false
+	}
+	return h*60 + m, true
+}
+
+// weeklyClaimAllowed 判断当前时刻是否在自动领取窗口内。
+func (s *Server) weeklyClaimAllowed(now time.Time) bool {
+	if s.weeklyClaimDay == weeklyClaimDayAny {
+		return true
+	}
+	day := int(now.Weekday()) // 0=周日
+	if day == 0 {
+		day = 7
+	}
+	if day != s.weeklyClaimDay {
+		return false
+	}
+	return now.Hour()*60+now.Minute() >= s.weeklyClaimAfter
+}
+
 // handleWeeklyRewards 返回指定账号的周阅读奖励、阅读统计与领取预约。
 // GET /api/accounts/{vid}/weekly
 func (s *Server) handleWeeklyRewards(w http.ResponseWriter, r *http.Request) {
@@ -182,6 +248,9 @@ func (s *Server) StartWeeklyClaimScheduler(ctx context.Context) {
 }
 
 func (s *Server) autoClaimOnce(ctx context.Context) {
+	if !s.weeklyClaimAllowed(time.Now()) {
+		return
+	}
 	accounts, err := store.List(s.db)
 	if err != nil {
 		return

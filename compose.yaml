@@ -13,6 +13,9 @@ services:
       TZ: ${TZ:-Asia/Shanghai}
       WEREAD_USERNAME: ${WEREAD_USERNAME:-}
       WEREAD_PASSWORD: ${WEREAD_PASSWORD:-}
+      WEREAD_PF: ${WEREAD_PF:-wechat_wx-2001-android-100-weread}
+      WEREAD_WEEKLY_CLAIM_DAY: ${WEREAD_WEEKLY_CLAIM_DAY:-sun}
+      WEREAD_WEEKLY_CLAIM_AFTER: ${WEREAD_WEEKLY_CLAIM_AFTER:-20:40}
     volumes:
       - ./data:/data
     healthcheck:

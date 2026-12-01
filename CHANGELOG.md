@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### 新增
+
+- 周奖励支持按星期和时刻自动领取：`WEREAD_WEEKLY_CLAIM_DAY`(默认 `sun`)与
+  `WEREAD_WEEKLY_CLAIM_AFTER`(默认 `20:40`)，默认改成周日看完当天阅读后
+  一次性领完，不再周中每解锁一档就立刻请求；`DAY=any` 可恢复每天领取
+
+### 变更
+
+- 周奖励领取端默认由 iOS 改为安卓(`pf=wechat_wx-2001-android-100-weread`)，
+  避免奖励被记为 iOS 端后在安卓客户端无法使用
+- 新增环境变量 `WEREAD_PF`，可自定义奖励接口的平台标识
+
 ## [v0.5.4] - 2026-11-23
 
 ### 修复

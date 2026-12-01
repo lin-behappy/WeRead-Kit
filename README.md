@@ -108,6 +108,9 @@ go build -o weread-kit ./cmd/weread-kit && ./weread-kit
 | `WEREAD_DB` | `data/weread.db` | SQLite 数据库路径 |
 | `WEREAD_USERNAME` | 空 | Web 登录账号；需与密码同时设置 |
 | `WEREAD_PASSWORD` | 空 | Web 登录密码 |
+| `WEREAD_PF` | `wechat_wx-2001-android-100-weread` | 周奖励领取端平台标识(`pf` 参数)；默认安卓，避免奖励被记为 iOS 端 |
+| `WEREAD_WEEKLY_CLAIM_DAY` | `sun` | 自动领取周奖励的星期；`any` 表示每天，也可用 `mon`..`sun` 或 `1`..`7` |
+| `WEREAD_WEEKLY_CLAIM_AFTER` | `20:40` | 当天从几点开始领取(`HH:MM`)；`DAY=any` 时不生效 |
 | `TZ` | 系统时区（镜像内为 `Asia/Shanghai`） | 决定每日阅读按哪个时区的时间执行 |
 
 ## 开发
